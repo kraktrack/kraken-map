@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kraken + Covelya — Global Premises Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:'Inter',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#0f1b2d}
+  #map{position:absolute;inset:0;background:#262626}
+
+  /* title */
+  .titlecard{position:absolute;top:42px;left:16px;z-index:1000;background:rgba(13,22,38,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;padding:13px 17px;border-radius:13px;box-shadow:0 8px 24px rgba(8,15,30,.35);border:1px solid rgba(255,255,255,.08);max-width:312px}
+  .titlecard h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.2px}
+  .titlecard p{margin:6px 0 0;font-size:11.5px;color:#9fb1c4;line-height:1.5;font-weight:400}
+
+  /* controls */
+  .leaflet-control-layers,.leaflet-bar{border:1px solid #e7ecf2!important;border-radius:11px!important;box-shadow:0 6px 18px rgba(15,30,60,.12)!important;overflow:hidden}
+  .leaflet-control-layers-expanded{padding:8px 10px;font-family:'Inter',sans-serif;font-size:12.5px;color:#33414f}
+  .leaflet-control-layers label{margin:3px 0;font-weight:500}
+
+  /* legend / filter */
+  .legend{background:rgba(255,255,255,.92);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:8px 8px 6px;border-radius:12px;box-shadow:0 6px 18px rgba(15,30,60,.14);border:1px solid #e7ecf2;font-size:12px;line-height:1.2;text-align:right;width:160px}
+  .legend .ltitle{font-size:9.5px;font-weight:700;color:#7a8694;text-transform:uppercase;letter-spacing:.8px;margin:1px 6px 6px}
+  .legend .lrow{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%;border:0;background:none;cursor:pointer;padding:4px 8px;margin:1px 0;border-radius:8px;font-size:12px;font-weight:500;color:#33414f;font-family:inherit;transition:background .12s}
+  .legend .lrow:hover{background:#f1f4f8}
+  .legend .lrow.active{background:#0f1b2d;color:#fff;font-weight:600}
+  .legend .lrow b{font-weight:500;opacity:.6;font-size:11px}
+  .legend .lrow i{width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.14);flex:none}
+  .legend .lnote{font-size:9px;color:#9aa6b2;margin:6px 6px 1px;line-height:1.4}
+
+  /* detail bubbles (separate cards) */
+  .bub .leaflet-popup-content-wrapper{padding:0;border-radius:13px;overflow:hidden;border:1px solid #e7ecf2;box-shadow:0 14px 32px rgba(15,30,60,.18),0 2px 6px rgba(15,30,60,.10)}
+  .bub .leaflet-popup-content{margin:0;font-family:'Inter',sans-serif}
+  .bub.side .leaflet-popup-tip-container{display:none}
+  .bub .leaflet-popup-tip{border:1px solid #e7ecf2;box-shadow:none}
+  .accent{height:3px;width:100%}
+  .cardhead{display:flex;align-items:center;gap:7px;padding:12px 16px 0;font-size:9.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:#8a96a4}
+  .cardhead .dot{width:8px;height:8px;border-radius:50%;flex:none}
+
+  .pop{width:232px}
+  .popbody{padding:9px 16px 15px}
+  .popname{font-size:15.5px;font-weight:700;color:#0f1b2d;letter-spacing:-.2px;line-height:1.25}
+  .poprole{font-size:11.5px;color:#5a6675;font-weight:600;margin-top:3px;line-height:1.35}
+  .popaddr{font-size:11.5px;color:#8893a1;margin-top:8px;line-height:1.5}
+  .popsrc{font-size:10px;color:#aeb6c0;margin-top:12px;border-top:1px solid #eef1f5;padding-top:9px;line-height:1.45;letter-spacing:.2px}
+
+  .side{width:190px}
+  .sidebody{padding:9px 16px 14px;max-height:174px;overflow:auto}
+  .sidebody::-webkit-scrollbar{width:6px}
+  .sidebody::-webkit-scrollbar-thumb{background:#d6dde6;border-radius:3px}
+  .sidebody::-webkit-scrollbar-track{background:transparent}
+  .popsummary{font-size:12.5px;color:#2c3744;line-height:1.6;font-weight:400}
+  .popties{margin:0;padding:0;list-style:none;font-size:12.5px;color:#2c3744;line-height:1.5}
+  .popties li{position:relative;padding-left:15px;margin:6px 0}
+  .popties li:first-child{margin-top:1px}
+  .popties li::before{content:"";position:absolute;left:1px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--tie,#cbd3dc)}
+  .popsummary.empty,.popties.empty{color:#aab3bd;font-style:italic;font-size:11.5px;padding-left:0;list-style:none;line-height:1.5}
+  .popties.empty li::before{display:none}
+
+  .photoslot{height:86px;border:1.5px dashed #d6dde6;border-radius:9px;display:flex;align-items:center;justify-content:center;text-align:center;color:#9aa6b2;font-size:11px;background:#f7f9fc;padding:6px;line-height:1.45}
+  .photoslot.small{height:66px;font-size:10.5px}
+  .popbody img{width:100%;height:148px;object-fit:cover;border-radius:9px;display:block}
+  .sidebody img{width:100%;height:158px;object-fit:cover;border-radius:9px;display:block}
+
+  /* speculative "?" marker (potential / unconfirmed site) */
+  .qwrap{background:none;border:none}
+  .qmark{width:20px;height:20px;border-radius:50%;background:#fff;border:2px dashed #8a96a4;color:#5a6675;font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(15,30,60,.22);cursor:pointer;transition:background .12s}
+  .qmark:hover{background:#eef2f7;color:#0f1b2d}
+  .legend .ldiv{height:1px;background:#e7ecf2;margin:7px 4px 5px}
+  .legend .lrow.lgc .ilegacy{width:11px;height:11px;border-radius:50%;background:#fff;border:2px dashed #9aa6b2;flex:none}
+  .legend .lrow.lgc.on{background:#0f1b2d;color:#fff;font-weight:600}
+  .legend .lrow.lgc.on .ilegacy{border-color:#fff}
+  /* filter panel: right-middle + hidable */
+  .legendwrap{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:1000;display:flex;flex-direction:column;align-items:flex-end}
+  .leghdr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:1px 4px 6px}
+  .leghdr .ltitle{margin:0}
+  .leghide{border:0;background:none;cursor:pointer;color:#9aa6b2;font-size:16px;font-weight:700;line-height:1;padding:0 4px;border-radius:6px}
+  .leghide:hover{color:#0f1b2d;background:#f1f4f8}
+  .legreopen{display:none;align-items:center;gap:7px;background:rgba(255,255,255,.92);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid #e7ecf2;border-radius:10px;box-shadow:0 6px 18px rgba(15,30,60,.14);cursor:pointer;padding:9px 13px;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#33414f}
+  .legreopen:hover{background:#fff;color:#0f1b2d}
+  .legreopen .fdot{width:9px;height:9px;border-radius:50%;background:#0f1b2d;flex:none}
+  /* screenshot / clean-capture mode */
+  .shotbtn{position:absolute;right:12px;bottom:50px;z-index:1100;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.92);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid #e7ecf2;border-radius:10px;box-shadow:0 6px 18px rgba(15,30,60,.14);cursor:pointer;padding:8px 12px;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#33414f}
+  .shotbtn:hover{background:#fff;color:#0f1b2d}
+  .shotbtn svg{display:block}
+  .shottoast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:1100;background:rgba(13,22,38,.9);color:#fff;font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.3px;padding:9px 15px;border-radius:20px;box-shadow:0 8px 24px rgba(8,15,30,.35);opacity:0;transition:opacity .4s;pointer-events:none}
+  .shottoast.show{opacity:1}
+  body.shot .titlecard,body.shot .leaflet-control-container,body.shot .legendwrap,body.shot .shotbtn,body.shot .timebar{display:none!important}
+
+  .timebar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:11px;background:rgba(17,21,28,.93);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:9px 13px;backdrop-filter:blur(6px);box-shadow:0 6px 22px rgba(0,0,0,.42);font:13px/1.3 system-ui,Segoe UI,Roboto,sans-serif;color:#e8edf3;width:min(560px,82vw)}
+  .timebar button{flex:0 0 auto;cursor:pointer;border:none;border-radius:9px;color:#fff}
+  .tbplay{background:#16B5BA;width:36px;height:36px;font-size:12px;line-height:1}
+  .tbplay:hover{filter:brightness(1.12)}
+  .tbx{background:transparent;color:#94a3b1;width:24px;height:36px;font-size:14px}
+  .tbx:hover{color:#fff}
+  .tbmid{flex:1 1 auto;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .tbyear{display:flex;align-items:baseline;gap:9px;min-width:0}
+  #tbyearnum{font-weight:700;font-size:17px;letter-spacing:.5px;flex:0 0 auto;color:#16B5BA}
+  .tbhint{font-size:11px;color:#aebccb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #tbrange{width:100%;accent-color:#16B5BA;cursor:pointer;margin:0;height:4px}
+  .shotexit{display:none;position:absolute;top:14px;right:14px;z-index:1200;align-items:center;gap:6px;background:rgba(13,22,38,.55);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:20px;cursor:pointer;padding:7px 13px;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;opacity:.5;transition:opacity .15s,background .15s}
+  .shotexit:hover{opacity:1;background:rgba(13,22,38,.9)}
+  body.shot .shotexit{display:flex}
+  /* ---- Customers mode: supply-flow lines + destination pins ---- */
+  @keyframes flowmarch { to { stroke-dashoffset:-240; } }
+  .flow{animation:flowmarch 7s linear infinite}
+  .flow-V{animation-duration:5.5s}
+  @keyframes pulserun { to { stroke-dashoffset:-1602; } }
+  .pulse{ animation:pulserun 5.5s linear infinite }
+  .flow-I{animation-duration:8s}
+  .flow-S{animation-duration:11s}
+  .custbtn{position:absolute;right:12px;bottom:64px;z-index:1100;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.92);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid #e7ecf2;border-radius:10px;box-shadow:0 6px 18px rgba(15,30,60,.14);cursor:pointer;padding:8px 12px;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#33414f}
+  .custbtn:hover{background:#fff;color:#0f1b2d}
+  .custbtn.on{background:#0f1b2d;color:#fff;border-color:#0f1b2d}
+  .custbtn svg{display:block}
+  .custkey{display:none;position:absolute;left:16px;bottom:16px;z-index:1000;background:rgba(255,255,255,.94);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid #e7ecf2;border-radius:11px;box-shadow:0 6px 18px rgba(15,30,60,.14);padding:11px 13px;font-size:10.5px;color:#33414f;max-width:236px;line-height:1.45}
+  .custkey h4{margin:0 0 7px;font-size:9.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#7a8694}
+  .custkey .kr{display:flex;align-items:center;gap:8px;margin:3px 0}
+  .custkey .kln{width:24px;border-top-width:3px;border-top-style:solid;flex:none}
+  .custkey .kmut{color:#8a96a4;font-size:9.5px;margin-top:8px;line-height:1.5}
+  .flowlist{list-style:none;margin:9px 0 0;padding:0;font-size:12px;color:#2c3744;line-height:1.4}
+  .flowlist li{position:relative;padding-left:16px;margin:9px 0}
+  .flowlist .fdotc{position:absolute;left:0;top:4px;width:9px;height:9px;border-radius:50%}
+  .flowlist .fsrc{color:#7a8694;font-size:10.5px}
+  .ftag{font-weight:700;font-size:9px;letter-spacing:.3px;padding:1px 5px;border-radius:5px;white-space:nowrap}
+  .ftag-V{background:#e7f6ed;color:#1f9d57}
+  .ftag-I{background:#fdf0e0;color:#b9772a}
+  .ftag-S{background:#eef0f3;color:#7a8694}
+  body.shot .custbtn,body.shot .custkey{display:none!important}
+  /* customer filter panel (left, shown only in Customers mode) */
+  .custpanel{display:flex;position:absolute;left:14px;top:160px;z-index:1000;flex-direction:column;width:216px;max-height:calc(100vh - 178px);background:rgba(255,255,255,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid #e7ecf2;border-radius:13px;box-shadow:0 10px 30px rgba(15,30,60,.18);padding:11px 11px 9px;overflow:hidden}
+  .custpanel .cphdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px;cursor:move}
+  .cpsearch{width:100%;border:1px solid #e7ecf2;border-radius:8px;padding:6px 9px;font-family:inherit;font-size:11.5px;color:#33414f;outline:none;margin-bottom:7px}
+  .cpsearch:focus{border-color:#9fb6d4}
+  .cplist{overflow-y:auto;flex:1 1 auto;margin:0 -3px;padding:0 3px}
+  .cplist::-webkit-scrollbar{width:6px}.cplist::-webkit-scrollbar-thumb{background:#d6dde6;border-radius:3px}.cplist::-webkit-scrollbar-track{background:transparent}
+  .cprow{display:block;width:100%;text-align:left;border:0;background:none;cursor:pointer;padding:6px 8px;margin:1px 0;border-radius:7px;font-family:inherit;font-size:11.5px;font-weight:500;color:#33414f;line-height:1.25}
+  .cprow:hover{background:#f1f4f8}
+  .cprow.active{background:#0f1b2d;color:#fff;font-weight:600}
+  .cprow b{font-weight:500;opacity:.55}
+  .cpkey{border-top:1px solid #eef1f5;margin-top:8px;padding-top:8px}
+  .cpkey .kr{display:flex;align-items:center;gap:8px;margin:2px 0;font-size:10px;color:#33414f}
+  .cpkey .kln{width:20px;border-top-width:3px;border-top-style:solid;flex:none}
+  .cpkey .kmut{color:#8a96a4;font-size:9px;margin-top:6px;line-height:1.45}
+  body.shot .custpanel{display:none!important}
+  /* ---- top PR ticker ---- */
+  .ticker{position:absolute;top:0;left:0;right:0;height:30px;z-index:1200;display:flex;align-items:center;background:rgba(10,18,32,.96);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#eaf0f7;font-size:11.5px;border-bottom:1px solid rgba(255,255,255,.09);overflow:hidden}
+  .ticker .tlabel{flex:none;display:flex;align-items:center;gap:6px;padding:0 13px;height:100%;background:#16B5BA;color:#04282a;font-weight:800;font-size:9.5px;letter-spacing:.7px;text-transform:uppercase}
+  .ticker .tvp{flex:1 1 auto;overflow:hidden;position:relative;height:100%}
+  .ticker .ttrack{position:absolute;top:0;left:0;white-space:nowrap;display:inline-flex;align-items:center;height:100%;will-change:transform;animation:tickerscroll 95s linear infinite}
+  .ticker:hover .ttrack{animation-play-state:paused}
+  .ticker .tdate{color:#16B5BA;font-weight:700;margin:0 7px 0 20px}
+  .ticker .tsep{color:#54647a;margin-left:20px}
+  @keyframes tickerscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .leaflet-top{margin-top:30px}
+  body.shot .ticker{display:none!important}
+  /* hover preview: cards don't capture the mouse so the pin keeps hover (no flicker). Click-lock re-enables for scrolling. */
+  .bub .leaflet-popup-content-wrapper,.bub .leaflet-popup-tip{pointer-events:none}
+  body.cardslock .bub .leaflet-popup-content-wrapper{pointer-events:auto}
+  /* customers on/off toggle · collapsible body · draggable cards · reset */
+  .tgl{position:relative;display:inline-block;width:34px;height:19px;flex:none}
+  .tgl input{opacity:0;width:0;height:0;position:absolute;margin:0}
+  .tglslider{position:absolute;inset:0;background:#cbd3dc;border-radius:19px;transition:.18s;cursor:pointer}
+  .tglslider::before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .tgl input:checked + .tglslider{background:#16B5BA}
+  .tgl input:checked + .tglslider::before{transform:translateX(15px)}
+  .cpbody{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  .dragging{transition:none!important;z-index:1300!important;box-shadow:0 18px 40px rgba(15,30,60,.28)!important}
+  .titlecard{cursor:move}
+  .legend .leghdr{cursor:move}
+  .resetbtn{position:absolute;right:12px;bottom:88px;z-index:1100;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.92);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid #e7ecf2;border-radius:10px;box-shadow:0 6px 18px rgba(15,30,60,.14);cursor:pointer;padding:8px 12px;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#33414f}
+  .resetbtn:hover{background:#fff;color:#0f1b2d}
+  .resetbtn svg{display:block}
+  body.shot .resetbtn{display:none!important}
+  .choke-pop .leaflet-popup-content-wrapper{background:#1b1010;color:#f4e9e9;border:1px solid #5a2a2a;border-radius:11px;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+  .choke-pop .leaflet-popup-content{margin:11px 14px;font-family:'Inter',sans-serif;font-size:12px;line-height:1.5}
+  .choke-pop .leaflet-popup-tip{background:#1b1010;border:1px solid #5a2a2a}
+  .choke-pop b{color:#ff8f6e;font-size:12.5px;letter-spacing:.2px}
+  .choke-pop .ck{display:block;margin-top:5px;color:#caa9a9}
+  .leaflet-control-attribution{display:none!important}
+  .snapnote{position:absolute;right:12px;bottom:7px;z-index:1000;text-align:right;font-size:9.5px;line-height:1.4;color:#90a0b0;max-width:62vw;pointer-events:none}
+  .snapnote b{font-weight:700;color:#aab6c2}
+  .snapnote .cred{display:block;font-size:8.5px;color:#7a8694;opacity:.85;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="titlecard">
+  <h1>Kraken + Covelya — Global Footprint &amp; Supply Web</h1>
+  <p>The combined group's 25 sites across ~10 countries and the customer platforms they supply — line weight &#8776; est. Kraken/Covelya content value. Hover a pin or customer for detail; toggle Customers / Ship density / Chokepoints; press &#9654; to play the 2012&rarr;2026 roll-up.</p>
+</div>
+<div class="snapnote"><b>Snapshot 20 Jun 2026 · not financial advice</b><span class="cred">Basemaps © OpenStreetMap, CARTO · Ship density: GMTDS / MapLarge (AIS ~2011–2024)</span></div>
+<div id="map"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const COLORS = {
+  "Kraken":   "#16B5BA",
+  "Sonardyne":"#2E6FE0",
+  "EIVA":     "#EF9F27",
+  "Voyis":    "#46C766",
+  "Chelsea":  "#A77BFF",
+  "Forcys":   "#E0524B"
+};
+
+// OPTIONAL per-site fields (leave blank for now — to be populated from the research):
+//   photo   : main building image       e.g. "photos/yateley.jpg"
+//   photo2  : extra / secondary image   e.g. "photos/yateley-2.jpg"
+//   summary : 1-2 sentence overview & facts about the site
+//   ties    : array of strings — programs, products, people, contracts tied to this location
+//   (any object without these still works; the popup shows placeholders)
+const SITES = [
+  {co:"Kraken", yr:2012, name:"Kraken HQ — Mount Pearl", role:"Global headquarters", addr:"189 Glencoe Drive, Mount Pearl, NL, Canada", lat:47.514164, lng:-52.835447, src:"Facilities & Sites; Legal Entities (S-359/E-560)", photo:"https://i.imgur.com/nzE7nnO.jpg", photo2:"https://i.imgur.com/QhMZDFO.jpg", summary:"Kraken's corporate HQ and a production site since the company was founded in St John's in 2012 (as Kraken Sonar Systems); federal corp 919038-4, public on TSXV:PNG since Feb-2015.", ties:["Founded 2012 by Karl Kenny; AquaPix SAS IP spun out of Marport","KATFISH towed-SAS product line","Greg Reid (CEO) succeeded founder Kenny","Covelya buyer = Kraken Robotic Systems Inc. (amalgamated 1-Jan-2026)"]},
+  {co:"Kraken", yr:2026, name:"Kraken Battery Plant", role:"SeaPower battery manufacturing", addr:"464 Cutler Ave, Dartmouth, Nova Scotia, Canada", lat:44.717588, lng:-63.560308, src:"E-269/E-560/E-737", photo:"https://costar.brightspotcdn.com/dims4/default/c4cf387/2147483647/strip/true/crop/3199x2285+0+0/resize/2100x1500!/quality/100/?url=http%3A%2F%2Fcostar-brightspot.s3.us-east-1.amazonaws.com%2Ffb%2Fb4%2Fb037927b4f5587bf8e3f63ffadd1%2Fkraken-robotics.jpg", photo2:"", summary:"New ~60,000 sq ft SeaPower battery plant in Burnside Industrial Park; operational Q1-2026, ~tripling battery capacity and positioned to serve US-Northeast customers.", ties:["SeaPower pressure-tolerant batteries","Anduril Dive-LD / Ghost Shark battery pull","Scales toward 2026 full-rate production","The 'US-NE battery plant' is in fact this Canadian site — no committed US battery site yet"]},
+  {co:"Kraken", yr:2025, name:"3D at Depth (Kraken)", role:"LiDAR / subsea laser metrology", addr:"1900 S Sunset St, Longmont, Colorado, USA", lat:40.136816, lng:-105.120707, src:"S-359/E-741/E-748", photo:"https://i.imgur.com/FXYrDDf.jpg", photo2:"", summary:"Subsea-LiDAR HQ and production; the former 3D at Depth (acquired Apr-2025), now legal entity Kraken Robotics Services US Inc. (USPTO name change 7-Jan-2026; brand rebrand Sep-2025).", ties:["3D at Depth subsea LiDAR / laser metrology","~8 issued US patents — Kraken's real patent estate","Kraken Texas (Houston) Gulf LiDAR ops; 3D at Depth Ltd UK (Norwich/Aberdeen)","Acquired via Kraken Robotics US Merger Sub (Mar-2025)"]},
+  {co:"Kraken", yr:2017, name:"Kraken Power", role:"Pressure-tolerant batteries", addr:"Alter Hafen Süd 6, 18069 Rostock, Germany", lat:54.108744, lng:12.085718, src:"S-360/E-561/E-708", photo:"https://i.imgur.com/EgnUJ3Q.jpg", photo2:"", summary:"Kraken Power GmbH (HRB 13462) — the origin and manufacturing home of the pressure-tolerant SeaPower battery; formerly ENITECH Subsea GmbH (staged buy-in 2017 to 100% in Q4-2019).", ties:["SeaPower battery technology origin (Dr Carl Thiede / ENITECH)","Ocean Infinity HUGIN battery retrofits (2019)","Customs records show lithium-battery exports from Rostock","ENITECH 'Druckneutraler' battery cited as prior art (thin-patent finding)"]},
+  {co:"Kraken", yr:2016, name:"Kraken Robotik", role:"Robotics & 3D sensors", addr:"Am Hohentorshafen 1-3, 28197 Bremen, Germany", lat:53.077225, lng:8.7858, src:"E-561/E-708", photo:"https://i.imgur.com/b9aUB6A.jpg", photo2:"", summary:"Kraken Robotik GmbH (effective 1-Jan-2017) — the German robotics / AI / 3D-sensor entity, distinct from Kraken Power in Rostock.", ties:["Robotics & 3D-sensor engineering","Subsea imaging / SAS R&D","Part of the German footprint alongside Rostock"]},
+  {co:"Kraken", yr:2021, name:"Kraken UK — Aberdeen", role:"Offshore-energy sales/service", addr:"Suite A, Pavilion, 7 Kingshill Park, Venture Dr, Westhill AB32 6FL, United Kingdom", lat:57.146423, lng:-2.272091, src:"E-230/E-560", photo:"https://i.imgur.com/V0iOnxu.jpg", photo2:"", summary:"Kraken Robotics UK sales/service office at Kingshill Park, Westhill — the Aberdeen offshore-energy hub.", ties:["Offshore-energy sales & service","KATFISH-150 (noted arriving in Aberdeen)","Aberdeen cluster with Sonardyne + EIVA (cross-sell synergy)"]},
+  {co:"Kraken", legacy:true, yr:2025, name:"Kraken — Norwich", role:"Satellite office", addr:"Norwich, England, UK", lat:52.62783, lng:1.29834, src:"S-359/E-741", photo:"", photo2:"", summary:"Kraken UK satellite office; also a base of 3D at Depth Ltd (UK), acquired with the LiDAR business.", ties:["3D at Depth Ltd (UK) LiDAR base (Norwich & Aberdeen)","Satellite office"]},
+  {co:"Kraken", yr:2021, name:"Kraken — Brazil", role:"RaaS / autonomy base", addr:"Ed. Manhattan Tower, Av. Rio Branco 89, Sala 401, Centro, Rio de Janeiro - RJ 20040-004, Brazil", lat:-22.8995, lng:-43.1793, src:"S-359/E-741", photo:"https://cdn.prod.website-files.com/6474bc467f5c5801958f7a43/6474bc467f5c5801958f84bc_CAPEF-RIO-DE-JANEIRO-EDIFICIO-MANHATAN-TOWER-FACHADA-E-PORTARIA-FOTO-1.jpeg", photo2:"", summary:"Kraken Robotics Brasil Ltda — the South-American Robotics-as-a-Service / AI-autonomy base, formerly 13 Robotics (acquired Apr-2021).", ties:["13 Robotics (AI/autonomy R&D), acquired Apr-2021","Robotics-as-a-Service in South America","Brazil cluster with Sonardyne + EIVA"]},
+
+  {co:"Sonardyne", yr:2026, name:"Sonardyne Global HQ", role:"Covelya core — acoustics/nav (HQ)", addr:"Ocean House, Blackbushe Business Park, Yateley GU46 6GD, UK", lat:51.3306, lng:-0.8355, src:"S-360/E-562/E-727 (CH 01299452)", photo:"https://www.sonardyne.com/wp-content/uploads/2024/11/Photo-9-OH-FH-scaled.jpeg", photo2:"", summary:"Covelya's core: Sonardyne International's global HQ — production, engineering and commercial — founded 1971 (CH 01299452). ~64% of group revenue at ~22% operating margin; all UK Covelya entities are registered here.", ties:["Ranger 2 USBL · SPRINT-Nav · AvTrak 6 · Modem 6 · BlueComm","Partridge-family ownership (founder Charles John Partridge)","Sonardyne Holdings = the SPA seller; Covelya Group holdco co-located","Lloyds all-assets charge satisfied 23-Feb-2026 (pre-deal)"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne — Aberdeen", role:"EMEA regional sales", addr:"Units 12-14, Technology Centre, Aberdeen Energy Park, Claymore Dr, Bridge of Don, Aberdeen AB23 8GD, United Kingdom", lat:57.19092, lng:-2.08234, src:"S-359/E-560", photo:"https://i.imgur.com/cyepUkH.jpg", photo2:"", summary:"Sonardyne EMEA regional sales office, Aberdeen.", ties:["EMEA offshore-energy sales & support","Aberdeen cluster with Kraken + EIVA"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne — Plymouth", role:"Office (defence / XLUUV)", addr:"Pier House, The Quay, Boringdon Rd, Turnchapel, Plymouth PL9 9XB, UK", lat:50.3584, lng:-4.1177, src:"S-359/E-780; S-511/E-802", photo:"https://www.dclane.co.uk/app/uploads/2024/06/0ruFJ3kJRk6mPs4WTYeIhQ.jpg", photo2:"", summary:"Sonardyne's Plymouth office at Pier House, The Quay, Turnchapel — on the Cattewater waterfront, close to the UK XLUUV ecosystem (MSubs, builder of the Royal Navy's XV Excalibur).", ties:["MSubs / XV Excalibur (Project CETUS) — Vigilant FLS S201 testbed (2021)","Defence / littoral support"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne Inc — Houston", role:"US entity (US Navy/NOAA, 20+ yrs)", addr:"8280 Willow Place Dr N, Houston, Texas, USA", lat:29.9556, lng:-95.5523, src:"E-740/E-749 (UEI M7ZFCST7VKM3 / CAGE 3EH22)", photo:"https://www.sonardyne.com/wp-content/uploads/2024/11/DSC07651-scaled.jpg", photo2:"", summary:"Sonardyne, Inc. — the US-incorporated arm (founded 30-Sep-1988), a 20+-year US Navy/NOAA contractor that de-risks CFIUS/FOCI.", ties:["US Navy / NOAA contracting — the group's real US-federal access","N. America sales + repairs / calibration","Central to the US-defence read-through of the Kraken deal"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne — Singapore", role:"Asia-Pacific office", addr:"Block 602, 23F Loyang Crescent, Singapore", lat:1.38352, lng:103.97112, src:"S-359/E-561", photo:"", photo2:"", summary:"Sonardyne Asia-Pacific office at Block 602, Loyang — co-located with EIVA at Loyang.", ties:["APAC sales & service","Co-located with EIVA Loyang (Block B)"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne do Brasil", role:"Offshore oil & gas office", addr:"Av. Zen, 280, ZEN business zone, Rio das Ostras - RJ, 28890-000, Brazil", lat:-22.420497, lng:-41.869097, src:"S-359", photo:"https://i.imgur.com/1PxFoNW.jpg", photo2:"", summary:"Sonardyne do Brasil — offshore oil & gas office in the ZEN business zone, Rio das Ostras, RJ (corrects the earlier Macaé placement).", ties:["Offshore oil & gas (Rio das Ostras / ZEN)","Brazil cluster with Kraken + EIVA"]},
+  {co:"Sonardyne", yr:2026, name:"Sonardyne — Hamburg", role:"New-projects office", addr:"Colonnaden 104, 20354 Hamburg, Germany", lat:53.557288, lng:9.990077, src:"S-359", photo:"https://i.imgur.com/us30Dfq.jpg", photo2:"", summary:"Sonardyne GmbH (HRB 191094) — a newly-formed Hamburg office supporting the growing projects team (verified on Sonardyne\u2019s own locations page).", ties:["New-projects / Germany office","Co-located region with Kraken's German entities"]},
+
+  {co:"EIVA", yr:2026, name:"EIVA HQ — Skanderborg", role:"Survey/autonomy software (HQ)", addr:"Niels Bohrs Vej 17, 8660 Skanderborg, Denmark", lat:56.067317, lng:9.982703, src:"S-359/E-560/E-723 (CVR 84315818)", photo:"https://lh3.googleusercontent.com/gps-cs-s/APNQkAF3NxDlvKwOMpACQ-gUM61LGkIlKdkrvD5SYeW12qY78CXBa0vgqmZ-rcbj5smcNyXdaJC70KV-SBk-x27smhEBU4H9wGy6CaqIAI4TRfaMNn_8_FP4TYhSSoJWvzIVPloa9slS=s680-w680-h510", photo2:"", summary:"EIVA a/s HQ (registered 1978; CVR 84315818) — survey/autonomy software (NaviSuite) and ScanFish towed ROTV.", ties:["NaviSuite software (Mobula / Kuda / Deep)","ScanFish towed ROTV","Subsea7 fleet-wide standardisation; GEOxyz ScanFish fleet","Founder Niels Jørgen Vase; CEO Christian Thomsen"]},
+  {co:"EIVA", yr:2026, name:"EIVA — Aberdeenshire", role:"Regional office", addr:"173 N Deeside Rd, Peterculter AB14 0UJ, United Kingdom", lat:57.0959, lng:-2.267, src:"S-359", photo:"https://i.imgur.com/qv3lqC7.jpg", photo2:"", summary:"EIVA UK office, Peterculter (Aberdeenshire).", ties:["UK survey-software support","Aberdeen cluster"]},
+  {co:"EIVA", yr:2026, name:"EIVA — São Paulo", role:"Regional office", addr:"São Paulo, Brazil", lat:-23.55052, lng:-46.633309, src:"S-359", photo:"https://www.eiva.com/Files/Images/EIVA-Log/2018/Six-months-in-Brazil_250718_1.jpg", photo2:"", summary:"EIVA\u2019s São Paulo office — its first in Latin America (per EIVA\u2019s 2018 \u2018Six months in Brazil\u2019 log).", ties:["South-America support","Brazil cluster with Sonardyne + Kraken"]},
+  {co:"EIVA", yr:2026, name:"EIVA — Singapore", role:"Regional office", addr:"Block B, 34 Loyang Crescent, Singapore", lat:1.384683, lng:103.972226, src:"S-359/E-807", photo:"https://www.hydro-international.com/cache/a/7/6/f/d/a76fd016232d0ce73083eff867640d80c7ccfd8a.jpeg", photo2:"", summary:"EIVA office at Loyang Block B — co-located with Sonardyne.", ties:["APAC support","Co-located with Sonardyne Loyang"]},
+  {co:"EIVA", yr:2026, name:"EIVA — Romania", role:"Regional base", addr:"Strada Lucian Blaga, Arad, Romania", lat:46.174569, lng:21.31351, src:"S-359", photo:"https://i.imgur.com/kSHuNDN.jpg", photo2:"", summary:"EIVA's Romania office on Strada Lucian Blaga, Arad — one of EIVA's bases/reps across 12+ countries.", ties:["Regional support / representation"]},
+  {co:"EIVA", yr:2026, name:"EIVA — Philippines", role:"Regional base", addr:"Philippines", lat:14.5995, lng:120.9842, src:"S-359", nophoto:true, photo:"", photo2:"", summary:"One of EIVA's regional bases / representations within its 12+-country network.", ties:["Regional support / representation"]},
+
+  {co:"Voyis", yr:2026, name:"Voyis — Waterloo", role:"Underwater optics/laser (HQ)", addr:"120 Randall Dr, Unit E, Waterloo, ON, Canada", lat:43.501165, lng:-80.552477, src:"S-359/E-561/E-724 (ex-2G Robotics)", photo:"https://i.imgur.com/WLnIRGA.jpg", photo2:"", summary:"Voyis Imaging Inc. HQ — underwater laser scanners & optical imaging; founded 2007 as 2G Robotics, rebranded Voyis Jun-2021. Distinct from Kraken's own 3D at Depth.", ties:["Insight Pro / Recon LS subsea laser scanners","HUGIN integrations (Oceaneering, 2014-18); NOAA REMUS 600","Ashtead Technology rental partner","Holds the 2G Robotics laser-scanner patent estate"]},
+
+  {co:"Chelsea", legacy:true, yr:2026, name:"Chelsea Technologies", role:"Environmental & defence sensing", addr:"55 Central Ave, West Molesey, Surrey, UK (legacy site)", lat:51.397467, lng:-0.379596, src:"S-360/E-562/E-722 (CH 00832429)", photo:"", photo2:"", summary:"Chelsea Technologies' long-standing West Molesey site (incorporated 1964, CH 00832429). Now reorganised under Forcys with a new Yateley facility; was loss-making and recapitalised pre-deal.", ties:["Sonar 2115 oceanographic suite — Royal Navy Astute-class submarines","FastBallast · ERAS sonar test system · Sea Sentry","Merged under the Forcys brand (Feb-2026)","Bank of Scotland debenture satisfied 25-Nov-2025 (pre-deal)"]},
+
+  {co:"Forcys", yr:2026, name:"Forcys Inc — US", role:"Defence go-to-market (US entity)", addr:"Ashburn, VA, USA — principal office disputed (filing lists Yateley UK)", lat:39.058614, lng:-77.451909, src:"E-740/E-749/E-745 (CAGE 9RZT3) — addr [DISPUTED]", photo:"https://i.imgur.com/BxfEwjR.jpg", photo2:"https://i.imgur.com/0OKZUPX.jpg", summary:"Forcys Inc. — the US defence go-to-market entity (Delaware inc. 18-Sep-2023; VA-qualified). The facilities register lists Ashburn VA as principal, but the certified incorporation filing gives the principal office as Yateley UK — so the US address is disputed.", ties:["AUKUS Pillar-2 / US Navy go-to-market","Wavefront Sentinel intruder-detection sonar (US import)","FOCI-mitigation vehicle (VP N. America Dan Zatezalo, Shepherdstown WV)","Thin 1,000-share Delaware / Virginia shell"]},
+  {co:"Forcys", yr:2026, name:"Forcys — Australia", role:"AUKUS Pillar-2 BD office", addr:"UTS Tech Lab, 32/34 Lord St, Botany NSW 2019, Australia", lat:-33.939747, lng:151.199029, src:"E-609/E-725/E-806", photo:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO1eE3GHP8MmJPb1da4ANxoBkJXHOOekzMh7FD1LxTfHEQz7TjLKkpicOU&s=10", photo2:"", summary:"Forcys Australia regional office (opened 2023) at the UTS Tech Lab, Botany, Sydney — the group's AUKUS Pillar-2 beachhead.", ties:["RAN + DSTG (AUKUS Pillar 2 undersea warfare)","QinetiQ × Forcys partnership (Nov-2025)","Sovereign undersea-comms / range business development"]}
+];
+
+const worldBounds = [[-85,-180],[85,180]];          // tiles live only here
+const panBounds   = [[-88,-238],[88,238]];          // extra pan room so edge popups (e.g. Sydney) are reachable
+const map = L.map('map', {
+  scrollWheelZoom:true, zoomControl:false,
+  minZoom:1, worldCopyJump:false,
+  maxBounds:panBounds, maxBoundsViscosity:1.0,
+  zoomSnap:0.25, zoomDelta:0.5, wheelPxPerZoomLevel:120
+});
+L.control.zoom({position:'bottomleft'}).addTo(map);
+
+// dedicated pane so place-name labels sit above the basemap but below the pins
+map.createPane('labels');
+map.getPane('labels').style.zIndex = 350;
+map.getPane('labels').style.pointerEvents = 'none';
+map.createPane('density');
+map.getPane('density').style.zIndex = 250;
+map.getPane('density').style.pointerEvents = 'none';
+map.createPane('densityTex');
+map.getPane('densityTex').style.zIndex = 245;                 // just under the vivid 'density' pane, beneath pins/labels
+map.getPane('densityTex').style.pointerEvents = 'none';
+// NOTE: no CSS filter on this pane — a filter re-rasterises the whole pane every pan frame (caused lag). We mute via low opacity only.
+
+// ---- base layers (all key-less; render from a local file) ----
+const lightBase = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+  subdomains:'abcd', maxZoom:19, noWrap:true, bounds:worldBounds, attribution:'&copy; OpenStreetMap &copy; CARTO'
+});
+const oceanBase = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom:19, maxNativeZoom:13, noWrap:true, bounds:worldBounds, attribution:'Esri — GEBCO, NOAA & others (ocean bathymetry)'
+});
+const darkBase = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', {
+  subdomains:'abcd', maxZoom:19, noWrap:true, bounds:worldBounds, attribution:'&copy; OpenStreetMap &copy; CARTO'
+}).addTo(map);
+const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom:19, noWrap:true, bounds:worldBounds, attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'
+});
+
+// Place names: a single toggleable overlay (dark text; default on)
+const placeLabels = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+  subdomains:'abcd', maxZoom:19, noWrap:true, bounds:worldBounds, pane:'labels'
+});
+// Ship-traffic density (AIS) — GMTDS (Global Maritime Traffic Density Service, globalmaritimetraffic.org / MapLarge),
+// global AIS density ~2011–2024. Served as an OGC WMS that reprojects server-side to EPSG:3857, so (unlike the
+// WGS84-cached World Bank tile service) it renders worldwide on this Web-Mercator map — same mechanism as EMODnet, global.
+const vesselDensity = L.tileLayer.wms('https://gmtds.maplarge.com/ogc/wms', {
+  layers: 'ais:density',
+  format: 'image/png',
+  transparent: true,
+  version: '1.3.0',
+  crs: L.CRS.EPSG3857,
+  opacity: 0.85,
+  pane: 'density',
+  maxZoom: 19,
+  bounds: worldBounds,
+  attribution: 'Global ship-traffic density: GMTDS / MapLarge (AIS ~2011–2024)'
+});
+
+// Muted 'texture' version of the SAME density data — on by default as a subtle ambient detail (grayscale + low
+// opacity, no CSS filter — stays smooth while panning). Ticking the control swaps in the vivid full-colour layer instead.
+const vesselTexture = L.tileLayer.wms('https://gmtds.maplarge.com/ogc/wms', {
+  layers: 'ais:density', format: 'image/png', transparent: true, version: '1.3.0',
+  crs: L.CRS.EPSG3857, opacity: 0.20, pane: 'densityTex', maxZoom: 19, bounds: worldBounds,
+  attribution: 'Global ship-traffic density: GMTDS / MapLarge (AIS ~2011–2024)'
+}).addTo(map);
+
+// ---- Critical maritime chokepoints / sea lanes (curated, well-documented) ----
+const CHOKES=[
+ ["Strait of Hormuz",26.566,56.25,"The world's single most important oil chokepoint — roughly a fifth of global petroleum liquids transit here; recurrent Iran tension."],
+ ["Strait of Malacca",2.5,101.3,"Asia's busiest strait — a major share of seaborne trade and much of China's oil imports pass through."],
+ ["Bab-el-Mandeb",12.58,43.33,"Red Sea gateway to Suez; Houthi attacks from 2023 pushed much traffic around Africa."],
+ ["Suez Canal",30.7,32.34,"Carries a large slice of global trade; the 2021 Ever Given grounding showed its fragility."],
+ ["Panama Canal",9.1,-79.68,"Inter-ocean shortcut; the 2023–24 drought cut daily transits and lifted costs."],
+ ["Strait of Gibraltar",35.95,-5.6,"Atlantic–Mediterranean gateway with dense commercial and naval traffic."],
+ ["Dover Strait / English Channel",51.0,1.5,"The world's busiest shipping lane, on the UK's doorstep — heavy MCM, survey and subsea-cable activity."],
+ ["Turkish Straits (Bosphorus)",41.1,29.07,"Black Sea outlet, critical for grain and energy and a wartime flashpoint."],
+ ["Danish Straits (Baltic)",55.5,11.0,"Baltic gateway — a focus of seabed-infrastructure security after pipeline and cable incidents."],
+ ["Cape of Good Hope",-34.8,19.0,"The long-way-round when Suez / the Red Sea is disrupted; added weeks to many 2024 voyages."],
+ ["Taiwan Strait",24.2,119.4,"Geopolitically tense passage carrying a major share of global container traffic."]
+];
+const chokeLayer = L.layerGroup();
+CHOKES.forEach(c=>{
+  const mk=L.circleMarker([c[1],c[2]],{radius:8,color:"#ff7a4d",weight:2,fillColor:"#ff7a4d",fillOpacity:0.18,pane:"markerPane"});
+  mk.bindTooltip("⚓ "+c[0],{direction:"top",offset:[0,-6]});
+  mk.bindPopup('<b>'+c[0]+'</b><span class="ck">'+c[3]+'</span>',{className:"choke-pop",maxWidth:240,autoPan:false});
+  mk.on("mouseover",()=>mk.openPopup()); mk.on("mouseout",()=>mk.closePopup());
+  chokeLayer.addLayer(mk);
+});
+
+L.control.layers(
+  {"Light map": lightBase, "Ocean": oceanBase, "Dark": darkBase, "Satellite": satellite},
+  {"Place names": placeLabels, "Ship density — full colour (AIS)": vesselDensity, "Chokepoints / sea lanes": chokeLayer},
+  {position:'topright', collapsed:false}
+).addTo(map);
+
+// Density toggle = swap between muted texture (default) and vivid full colour (checked); never both at once.
+map.on('overlayadd',    e => { if (e.layer === vesselDensity && map.hasLayer(vesselTexture)) map.removeLayer(vesselTexture); });
+map.on('overlayremove', e => { if (e.layer === vesselDensity && !map.hasLayer(vesselTexture)) vesselTexture.addTo(map); });
+
+// match the empty backdrop to each base's sea colour so panning blends seamlessly
+const mapEl = document.getElementById('map');
+const BG = {"Light map":"#d4dadc","Ocean":"#a9c9df","Dark":"#262626","Satellite":"#0a1b2e"};
+function setBg(name){ mapEl.style.background = BG[name] || "#d4dadc"; }
+setBg('Dark');
+map.on('baselayerchange', e => setBg(e.name));
+
+// ---- separate detail bubbles that fan out around a clicked pin ----
+let openBubbles = [];
+let suppressClear = false;
+let cardsLocked = false;
+let hoverTimer = null, closeTimer = null, hoverPin = null;
+function clearBubbles(){ openBubbles.forEach(p => map.removeLayer(p)); openBubbles = []; }
+map.on('click', ()=>{ if(suppressClear) return; cardsLocked=false; hoverPin=null; document.body.classList.remove('cardslock'); clearTimeout(hoverTimer); clearTimeout(closeTimer); clearBubbles(); });
+function sideCard(color, title, inner){
+  return `<div class="card side"><div class="accent" style="background:${color}"></div>`+
+         `<div class="cardhead"><span class="dot" style="background:${color}"></span>${title}</div>`+
+         `<div class="sidebody">${inner}</div></div>`;
+}
+function openBubble(latlng, html, offset, cls, maxW){
+  const p = L.popup({
+    autoClose:false, closeOnClick:false, autoPan:false, closeButton:false,
+    offset:offset, className:'bub '+cls, maxWidth:maxW||200, minWidth:150
+  }).setLatLng(latlng).setContent(html);
+  p.addTo(map);
+  openBubbles.push(p);
+}
+// image error handling: for Imgur links, auto-try other extensions before giving up; else show the clean "add photo" slot
+function phFallback(img, small){
+  const m = img.src.match(/i\.imgur\.com\/([A-Za-z0-9]+)\.(jpg|jpeg|png|webp)/i);
+  if(m){
+    const exts = ['jpg','png','jpeg','webp'];
+    const next = exts[exts.indexOf(m[2].toLowerCase()) + 1];
+    if(next){ img.src = 'https://i.imgur.com/' + m[1] + '.' + next; return; }
+  }
+  const d = document.createElement('div');
+  d.className = 'photoslot' + (small ? ' small' : '');
+  d.innerHTML = small
+    ? 'Extra photo (optional)<br><small>set "photo2"</small>'
+    : 'Main building photo — add here<br><small>set "photo"</small>';
+  img.replaceWith(d);
+}
+
+const counts = {};
+const markers = [];
+const allMarkers = [];
+SITES.forEach(s => {
+  counts[s.co] = (counts[s.co]||0)+1;
+  const color = COLORS[s.co] || "#777";
+  const m = L.circleMarker([s.lat, s.lng], Object.assign(
+    {radius:8, fillColor:color, color:"#fff", weight:2, opacity:1, fillOpacity:0.95},
+    s.legacy ? {fillOpacity:0.42, dashArray:'2,3'} : {}
+  )).addTo(map);
+  const photo = s.photo
+    ? `<img src="${s.photo}" alt="${s.name}" onerror="phFallback(this,false)">`
+    : ((s.nophoto || s.legacy) ? '' : `<div class="photoslot">Main building photo — add here<br><small>set "photo" (e.g. photos/${s.co.toLowerCase()}.jpg)</small></div>`);
+  const summary = s.summary
+    ? `<div class="popsummary">${s.summary}</div>`
+    : `<div class="popsummary empty">Site overview &amp; facts to be added.</div>`;
+  const ties = (s.ties && s.ties.length)
+    ? `<ul class="popties" style="--tie:${color}">${s.ties.map(t=>`<li>${t}</li>`).join('')}</ul>`
+    : `<div class="popties empty">Linked programs / products / people / contracts to be added.</div>`;
+  const photo2 = s.photo2
+    ? `<img src="${s.photo2}" alt="${s.name} — additional" onerror="phFallback(this,true)">`
+    : `<div class="photoslot small">Extra photo (optional)<br><small>set "photo2"</small></div>`;
+  const infoHtml =
+    `<div class="card pop"><div class="accent" style="background:${color}"></div>`+
+    `<div class="cardhead"><span class="dot" style="background:${color}"></span>${s.co}</div>`+
+    `<div class="popbody"><div class="popname">${s.name}</div><div class="poprole">${s.role}</div>`+
+    `<div class="popaddr">${s.addr}</div>${photo}<div class="popsrc">Source: ${s.src}</div></div></div>`;
+  const aboutHtml = sideCard(color, 'About this site', summary);
+  const tiedHtml  = sideCard(color, 'Tied to this location', ties);
+  const mediaHtml = sideCard(color, 'More imagery', photo2);
+
+  function openCards(withMedia){
+    clearBubbles();
+    const ll = m.getLatLng();
+    openBubble(ll, infoHtml,  [0,-16],   'main', 232);   // main card above the pin
+    openBubble(ll, aboutHtml, [232,52],  'side', 190);   // About — right of pin
+    openBubble(ll, tiedHtml,  [-232,52], 'side', 190);   // Tied  — left of pin
+    if(withMedia && s.photo2){ openBubble(ll, mediaHtml, [0,212],   'side', 190); }   // imagery — below pin (click-lock only, avoids hover flicker)
+  }
+  // HOVER (debounced): settle on a pin to preview; sweeping across pins won't flash. CLICK: lock open + recentre.
+  m.on('mouseover', ()=>{
+    clearTimeout(closeTimer);
+    if(cardsLocked || hoverPin===m) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(()=>{ if(cardsLocked) return; openCards(false); hoverPin = m; }, 110);
+  });
+  m.on('mouseout', ()=>{
+    clearTimeout(hoverTimer);
+    if(cardsLocked) return;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(()=>{ if(hoverPin){ clearBubbles(); hoverPin = null; } }, 240);
+  });
+  m.on('click', ()=>{
+    clearTimeout(hoverTimer); clearTimeout(closeTimer);
+    openCards(true);
+    cardsLocked = true; hoverPin = m;
+    document.body.classList.add('cardslock');
+    suppressClear = true;
+    setTimeout(()=>{ suppressClear = false; }, 0);
+    const z = map.getZoom();
+    const target = map.unproject(map.project(m.getLatLng(), z).subtract([0, 50]), z);
+    map.panTo(target, {animate:true, duration:0.35});
+  });
+  markers.push(m);
+  allMarkers.push({co:s.co, legacy:!!s.legacy, yr:s.yr, m});
+});
+
+// ---- speculative annotation: POTENTIAL (unconfirmed) US battery site ----
+const usQ = L.marker([41.700, -71.500], {
+  icon: L.divIcon({className:'qwrap', html:'<div class="qmark">?</div>', iconSize:[20,20], iconAnchor:[10,10]}),
+  zIndexOffset: 600
+}).addTo(map);
+markers.push(usQ);
+const usqCard =
+  '<div class="card pop" style="width:272px"><div class="accent" style="background:#8a96a4"></div>'+
+  '<div class="cardhead"><span class="dot" style="background:#8a96a4"></span>SPECULATIVE · UNCONFIRMED</div>'+
+  '<div class="popbody"><div class="popname">Potential US battery site?</div>'+
+  '<div class="poprole">No US plant announced — notional marker</div>'+
+  '<div class="popsummary" style="margin-top:8px">Kraken has <b>no committed US battery plant</b>. The “US-northeast battery facility” in early coverage actually describes the <b>Canadian Dartmouth, NS</b> plant (464 Cutler Ave), sited to serve US-NE customers — not a US location. <b>Rhode Island (Quonset Point)</b> is <b>Anduril’s</b> Dive-LD / Dive-XL plant — a customer’s site, not Kraken’s. A future US plant is plausible optionality (Dartmouth is a repeatable playbook) but none is announced; location &amp; timing unknown. <b>[UNVERIFIED]</b></div>'+
+  '<div class="popsrc">Source: research base — E-470 / E-741 (Facilities &amp; Sites)</div></div></div>';
+usQ.on('click', ()=>{
+  clearBubbles();
+  const ll = usQ.getLatLng();
+  openBubble(ll, usqCard, [0,-16], 'main', 280);
+  suppressClear = true;
+  setTimeout(()=>{ suppressClear = false; }, 0);
+  const z = map.getZoom();
+  const target = map.unproject(map.project(ll, z).subtract([0,30]), z);
+  map.panTo(target, {animate:true, duration:0.35});
+});
+usQ.bindTooltip('Potential US battery site? (unconfirmed)', {direction:'top', offset:[0,-14]});
+
+// preload every card image up-front so it appears instantly when a pin's card opens
+const _imgCache = [];
+SITES.forEach(s=>{ [s.photo, s.photo2].forEach(u=>{ if(u){ const im = new Image(); im.decoding='async'; im.src = u; _imgCache.push(im); } }); });
+
+map.fitBounds(L.featureGroup(markers).getBounds().pad(0.12));
+map.setZoom(Math.max(map.getMinZoom(), map.getZoom() - 0.5), {animate:false});   // start one zoom-step (one +/- click) further out by default
+
+// Zoom-out is allowed; keep the world CENTRED (symmetric margins) instead of a one-sided gap when it is smaller than the viewport.
+function recentreWorld(){ if(map.options.maxBounds){ map.panInsideBounds(map.options.maxBounds, {animate:false}); } }
+function onViewportChange(){ map.invalidateSize(); recentreWorld(); }      // F11 fires a window 'resize' even though it is native fullscreen
+map.on('zoomend', recentreWorld);
+window.addEventListener('resize', onViewportChange);
+document.addEventListener('fullscreenchange', ()=> setTimeout(onViewportChange, 150));
+
+// interactive filter legend — company radio + independent Legacy toggle (legacy OFF by default)
+let currentCo = 'all';
+let showLegacy = false;
+let timelineYear = null;   // F4: when set, only show sites/customers with yr<=timelineYear
+function applyFilter(){
+  allMarkers.forEach(o=>{
+    const vis = (currentCo==='all' || o.co===currentCo) && (!o.legacy || showLegacy) && (timelineYear===null || (o.yr!=null && o.yr<=timelineYear));
+    if(vis){ if(!map.hasLayer(o.m)) o.m.addTo(map); }
+    else { if(map.hasLayer(o.m)) map.removeLayer(o.m); }
+  });
+}
+// ---- filter panel: right-middle, hidable ----
+const lwrap = document.createElement('div'); lwrap.className = 'legendwrap';
+const lpanel = document.createElement('div'); lpanel.className = 'legend';
+(function(){
+  const activeCounts={}; let activeTotal=0, legacyTotal=0;
+  allMarkers.forEach(o=>{ if(o.legacy){ legacyTotal++; } else { activeCounts[o.co]=(activeCounts[o.co]||0)+1; activeTotal++; } });
+  let html = '<div class="leghdr"><span class="ltitle">Filter by company</span><button class="leghide" title="Hide panel">›</button></div>';
+  html += `<button class="lrow active" data-co="all">All <b>(${activeTotal})</b><i style="background:#8a96a3"></i></button>`;
+  Object.keys(COLORS).forEach(co=>{
+    if(counts[co]) html += `<button class="lrow" data-co="${co}">${co} <b>(${activeCounts[co]||0})</b><i style="background:${COLORS[co]}"></i></button>`;
+  });
+  if(legacyTotal){
+    html += '<div class="ldiv"></div>';
+    html += `<button class="lrow lgc" data-legacy="1">Legacy <b>(${legacyTotal})</b><i class="ilegacy"></i></button>`;
+  }
+  html += '<div class="lnote">Legacy = former / relocated sites · off by default</div>';
+  lpanel.innerHTML = html;
+})();
+const lreopen = document.createElement('button');
+lreopen.className = 'legreopen'; lreopen.title = 'Show filters';
+lreopen.innerHTML = '<span class="fdot"></span>Filters';
+lwrap.appendChild(lpanel); lwrap.appendChild(lreopen);
+document.getElementById('map').appendChild(lwrap);
+L.DomEvent.disableClickPropagation(lwrap);
+L.DomEvent.disableScrollPropagation(lwrap);
+lpanel.querySelectorAll('.lrow[data-co]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    lpanel.querySelectorAll('.lrow[data-co]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); currentCo = btn.getAttribute('data-co'); applyFilter();
+  });
+});
+const lgcBtn = lpanel.querySelector('.lrow.lgc');
+if(lgcBtn){ lgcBtn.addEventListener('click', ()=>{ showLegacy = !showLegacy; lgcBtn.classList.toggle('on', showLegacy); applyFilter(); }); }
+lpanel.querySelector('.leghide').addEventListener('click', ()=>{ lpanel.style.display='none'; lreopen.style.display='inline-flex'; });
+lreopen.addEventListener('click', ()=>{ lpanel.style.display='block'; lreopen.style.display='none'; });
+applyFilter();   // initial state — hides the legacy sites by default
+
+// ---- screenshot / clean-capture mode ----
+const _mapEl = document.getElementById('map');
+const shotBtn = document.createElement('button');
+shotBtn.className = 'shotbtn'; shotBtn.title = 'Hide all panels for a clean screenshot (Esc to exit)';
+shotBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Screenshot';
+const shotToast = document.createElement('div');
+shotToast.className = 'shottoast'; shotToast.textContent = 'Screenshot mode — press Esc to exit';
+_mapEl.appendChild(shotBtn); _mapEl.appendChild(shotToast);
+L.DomEvent.disableClickPropagation(shotBtn);
+let _toastT = null;
+function enterShot(){ document.body.classList.add('shot'); shotToast.classList.add('show'); clearTimeout(_toastT); _toastT = setTimeout(()=>shotToast.classList.remove('show'), 2600); }
+function exitShot(){ document.body.classList.remove('shot'); shotToast.classList.remove('show'); }
+shotBtn.addEventListener('click', enterShot);
+const shotExit = document.createElement('button');
+shotExit.className = 'shotexit'; shotExit.title = 'Exit screenshot mode (Esc)';
+shotExit.textContent = '✕ Exit';
+_mapEl.appendChild(shotExit);
+L.DomEvent.disableClickPropagation(shotExit);
+shotExit.addEventListener('click', exitShot);
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('shot')) exitShot(); });
+
+// ================= CUSTOMERS MODE: supply-flow lines from production sites to customer platforms =================
+// Source production sites (origin of each content type) + brand colour
+const SRC = {
+  BAT:  {ll:[44.717588,-63.560308], col:"#16B5BA", label:"SeaPower battery — Dartmouth"},
+  SAS:  {ll:[47.514164,-52.835447], col:"#16B5BA", label:"SAS / KATFISH — Mount Pearl"},
+  NAV:  {ll:[51.3306,-0.8355],      col:"#2E6FE0", label:"Sonardyne nav/comms — Yateley"},
+  SON:  {ll:[51.3306,-0.8355],      col:"#E0524B", label:"Wavefront / Forcys sonar — Yateley"},
+  EIVA: {ll:[56.067317,9.982703],   col:"#EF9F27", label:"EIVA software / ROTV — Skanderborg"},
+  VOY:  {ll:[43.501165,-80.552477], col:"#46C766", label:"Voyis optical — Waterloo"},
+  CHE:  {ll:[51.397467,-0.379596],  col:"#A77BFF", label:"Chelsea sensing — West Molesey"}
+};
+// tag tiers: V verified, I inferred/indicated, S single-source/claim/demo
+const CUSTOMERS = [
+  {yr:2025, val:2.0, n:"Anduril — Dive-LD / Dive-XL", p:"Quonset Point, Rhode Island, USA", ll:[41.605704,-71.428211], cf:"street", note:"Anduril's ~150,000 sq ft Quonset Point AUV factory — Dive-LD now, scaling Dive-XL/Copperhead. Kraken batteries + SAS verified; Sonardyne nav verified.", fl:[["BAT","SeaPower batteries","V"],["SAS","AquaPix MINSAS-120 SAS","V"],["NAV","Sonardyne SPRINT-Nav X / AvTrak 6 / Ranger 2","V"]]},
+  {yr:2025, val:8.5, n:"Anduril — Ghost Shark", p:"Sydney, Australia (suburb withheld, OPSEC)", ll:[-33.8688,151.2093], cf:"city", note:"Anduril Australia's Ghost Shark (Dive-XL variant) factory — 7,400 m2, opened Oct 2025. Batteries + Sonardyne sub-surface nav verified (named); SAS strongly indicated, no primary.", fl:[["BAT","SeaPower batteries (two per hull)","V"],["NAV","Sonardyne sub-surface navigation","V"],["SAS","SAS (strongly indicated)","I"]]},
+  {yr:2023, val:1.0, n:"HII — REMUS family", p:"Pocasset, Massachusetts, USA", ll:[41.707885,-70.584749], cf:"street", note:"HII (ex-Hydroid) REMUS build/integration. Kraken AquaPix MINSAS / MP-SAS integrated across REMUS 100/300/620/6000; batteries not Kraken.", fl:[["SAS","AquaPix MINSAS / MP-SAS on REMUS","V"]]},
+  {yr:2021, val:1.25, n:"Teledyne Marine — Gavia / SeaRaptor", p:"Kopavogur, Iceland", ll:[64.114150,-21.941884], cf:"street", note:"Teledyne's Iceland plant (Gavia, SeaRaptor). Kraken SAS confirmed OEM (SeaPower in SeaRaptor); Sonardyne Ranger 2 nav was a Gavia demo.", fl:[["SAS","Kraken SAS (Gavia + SeaRaptor)","V"],["NAV","Sonardyne Ranger 2 USBL-aided nav (demo)","I"]]},
+  {yr:2026, val:1.0, n:"Terradepth — AxV", p:"Austin, Texas, USA", ll:[30.381083,-97.732029], cf:"street", note:"Terradepth AxV long-endurance AUV. Kraken SAS verified (part of the shared ~$12M order, Dec-2025).", fl:[["SAS","Kraken SAS (feeds Absolute Ocean OS)","V"]]},
+  {yr:2026, val:0.75, n:"Rheinmetall / EUROATLAS — GreyShark", p:"Bremen, Germany", ll:[53.046295,8.966288], cf:"street", note:"EUROATLAS power-electronics works (GreyShark XLUUV). Kraken SAS verified (sonar only); battery is automotive Li-ion, not Kraken.", fl:[["SAS","AquaPix MINSAS (sonar only)","V"]]},
+  {yr:2026, val:1.0, n:"IAI / ELTA — BlueWhale", p:"Ashdod, Israel", ll:[31.815,34.660], cf:"city", note:"ELTA Systems campus (BlueWhale large UUV, ELI-3325). Kraken SAS verified by 2+ sources; battery is FAAM, not Kraken.", fl:[["SAS","Kraken synthetic-aperture sonar","V"]]},
+  {yr:2026, val:0.7, n:"Atlas Elektronik — SeaCat", p:"Bremen, Germany", ll:[53.057380,8.898849], cf:"rooftop", note:"Atlas Elektronik (TKMS) Bremen plant. Kraken SAS integrated HISTORICALLY (2017, C$425k); current SeaCat builds use Atlas's own Vision SAS.", fl:[["SAS","AquaPix MINSAS + RT-SAS processor (2017)","I"]]},
+  {yr:2026, val:0.65, n:"Hanwha Systems — UUV", p:"Gumi, South Korea", ll:[36.123800,128.416000], cf:"street", note:"Hanwha Systems Gumi naval site. Display-grade single-source link (Hanwha showed a Kraken-SAS AUV); no fielded fit confirmed.", fl:[["SAS","Kraken-SAS AUV displayed (unnamed)","S"]]},
+  {yr:2017, val:1.0, n:"Kongsberg HUGIN (Ocean Infinity / Oceaneering)", p:"Horten, Norway", ll:[59.425892,10.466947], cf:"rooftop", note:"Kongsberg HUGIN build site. Dual historic Kraken win on Ocean Infinity's HUGIN 6000 fleet (SAS 2017 ~C$3M/8 hulls + battery retrofit 2019); Voyis on Oceaneering's HUGIN. NOT on HUGIN Superior (Kongsberg captive battery).", fl:[["SAS","AquaPix MINSAS-120 (8 OI hulls, 2017)","V"],["BAT","SeaPower 80kWh retrofit (OI fleet, 2019)","V"],["VOY","Voyis Insight Pro laser (Oceaneering HUGIN)","V"]]},
+  {yr:2026, val:0.4, n:"L3Harris — Iver3 / Iver4", p:"Fall River, Massachusetts, USA", ll:[41.684120,-71.122100], cf:"street", note:"L3Harris OceanServer Iver AUVs. Covelya optical + sonar + nav verified; no Kraken content.", fl:[["VOY","Voyis Recon LS (Iver4 900)","V"],["SON","Wavefront Solstice 3000 MAS (Iver4)","V"],["NAV","Sonardyne AvTrak 6 + Mini-Ranger 2 (Iver3)","V"]]},
+  {yr:2026, val:0.15, n:"MSubs — XV Excalibur", p:"Plymouth, UK", ll:[50.421795,-4.091469], cf:"rooftop", note:"MSubs (RN XLUUV / Project CETUS). Sonardyne SPRINT-Nav/AvTrak + Wavefront Vigilant on the earlier S201 testbed (2021) + MoU; not confirmed on the final Excalibur build.", fl:[["NAV","Sonardyne SPRINT-Nav X / AvTrak 6 (dev path)","I"],["SON","Wavefront Vigilant FLS (S201 testbed)","I"]]},
+  {yr:2026, val:0.4, n:"SubSea Craft — VICTA", p:"Portsmouth, UK", ll:[50.791626,-1.106694], cf:"street", note:"SubSea Craft VICTA diver-delivery craft. Sonardyne nav + Wavefront FLS fitted (confirmed); orders pending (demonstrator).", fl:[["NAV","Sonardyne SPRINT-Nav 300","V"],["SON","Wavefront Vigilant FLS 1500","V"]]},
+  {yr:2026, val:0.35, n:"General Dynamics — Bluefin", p:"Quincy, Massachusetts, USA", ll:[42.243562,-70.975540], cf:"street", note:"General Dynamics (Bluefin Robotics), Quincy. Wavefront Solstice 3000 OEM-standard payload (confirmed); no Kraken.", fl:[["SON","Wavefront Solstice 3000 MAS (OEM)","V"]]},
+  {yr:2026, val:0.35, n:"Eelume", p:"Trondheim, Norway", ll:[63.440502,10.414962], cf:"rooftop", note:"Eelume snake-AUV. Wavefront + Voyis integration confirmed but R&D-stage (Norwegian MoD development contract), not fielded.", fl:[["SON","Wavefront Solstice MAS","I"],["VOY","Voyis Observer","I"]]},
+  {yr:2026, val:0.25, n:"Saab Seaeye — Sabertooth", p:"Fareham, UK", ll:[50.870095,-1.243715], cf:"rooftop", note:"Saab Seaeye Sabertooth. Sonardyne nav optional/customer-configurable (used on ENDURANCE22, 2022); not OEM-standard.", fl:[["NAV","Sonardyne AvTrak 6 + SPRINT-Nav (optional)","I"]]},
+  {yr:2026, val:0.25, n:"Ocean Aero — Triton", p:"Gulfport, Mississippi, USA", ll:[30.359,-89.0885], cf:"street", note:"Ocean Aero Triton AUSV. Forcys selected as payload provider 2024 (SPRINT-Nav Mini + Solstice) + trial; not a fielded production fit.", fl:[["NAV","Sonardyne SPRINT-Nav Mini","I"],["SON","Wavefront Solstice MAS","I"]]},
+  {yr:2020, val:6.6, n:"Royal Danish Navy — MSF-class MCM", p:"Frederikshavn, Denmark", ll:[57.43194,10.53361], cf:"street", note:"KATFISH towed-SAS naval system + ALARS (CAD$36M / 4 systems, 2020). The anchor KATFISH customer.", fl:[["SAS","KATFISH towed SAS + ALARS (whole system)","V"]]},
+  {yr:2020, val:6.5, n:"Polish Navy — Kormoran II", p:"Gdynia, Poland", ll:[54.53833,18.53556], cf:"street", note:"Polish Navy Kormoran II minehunters. KATFISH selected 2020; reorder Mar-2026 (via Thesta).", fl:[["SAS","KATFISH towed SAS","V"]]},
+  {yr:2022, val:7.75, n:"Royal Navy — ARCIMS USV", p:"Portsmouth, UK", ll:[50.8042,-1.1025], cf:"base", note:"Royal Navy ARCIMS USV — KATFISH USV-LARS (towed SAS) demo.", fl:[["SAS","KATFISH USV LARS","V"]]},
+  {yr:2023, val:7.5, n:"Royal Australian Navy — HMAS Leeuwin", p:"BlueZone Group, Thornton NSW, Australia", ll:[-32.7956,151.6664], cf:"street", note:"RAN HMAS Leeuwin; KATFISH + ISO20 LARS, serviced in-country by BlueZone Group (Thornton NSW).", fl:[["SAS","KATFISH + ISO20 LARS","V"]]},
+  {yr:2026, val:0.15, n:"SEFINE Shipyard — RD-22 USV", p:"Yalova, Turkiye", ll:[40.7324,29.50229], cf:"rooftop", note:"Sefine Shipyard RD-22 USV. Autonomous launch/recovery demo (Apr-2026) + MOU (May-2026) — no system sale yet.", fl:[["SAS","KATFISH autonomous LARS (demo)","S"]]},
+  {yr:2018, val:0.25, n:"Ocean Infinity — Armada fleet", p:"Austin, Texas, USA", ll:[30.265662,-97.74878], cf:"street", note:"Ocean Infinity Armada robotic fleet. Sonardyne Ranger 2 + SPRINT-Nav fleet-standard (one of Sonardyne's largest wins). [Austin HQ single-source.]", fl:[["NAV","Sonardyne Ranger 2 + SPRINT-Nav (fleet-wide)","V"]]},
+  {yr:2026, val:0.18, n:"Fugro — Blue Essence USV", p:"Nootdorp, Netherlands", ll:[52.048619,4.41536], cf:"rooftop", note:"Fugro Blue Essence USV fleet. Sonardyne Mini-Ranger 2 fleet-standard (integrated at SEA-KIT). HQ moved to Nootdorp Nov-2025.", fl:[["NAV","Sonardyne Mini-Ranger 2 USBL","V"]]},
+  {yr:2026, val:0.18, n:"SEA-KIT International — X-class USV", p:"Tollesbury, Essex, UK", ll:[51.759262,0.846876], cf:"street", note:"SEA-KIT X-class USV (also builds Fugro hulls). Sonardyne Mini-Ranger 2 USBL nav.", fl:[["NAV","Sonardyne Mini-Ranger 2 USBL","V"]]},
+  {yr:2026, val:0.2, n:"Oceaneering — Freedom / E-ROV", p:"Houston, Texas, USA", ll:[29.93647,-95.511817], cf:"street", note:"Oceaneering resident vehicles. Sonardyne SPRINT-Nav 500 (confirmed 2019). (Voyis on its HUGIN — see Kongsberg.)", fl:[["NAV","Sonardyne SPRINT-Nav 500","V"]]},
+  {yr:2026, val:0.13, n:"Soil Machine Dynamics (SMD)", p:"Wallsend, Newcastle, UK", ll:[54.988628,-1.521052], cf:"street", note:"SMD Quantum EV electric work-class ROV. Sonardyne Lodestar-Nav 200 factory-fit standard.", fl:[["NAV","Sonardyne Lodestar-Nav 200 (factory-fit)","V"]]},
+  {yr:2026, val:0.25, n:"Cellula Robotics", p:"Burnaby, BC, Canada", ll:[49.199715,-122.988778], cf:"street", note:"Cellula Guardian / Porter / Envoy long-range AUVs. Sonardyne nav ordered Mar-2026 (multi-unit), not yet field-deployed.", fl:[["NAV","Sonardyne SPRINT-Nav X + AvTrak 6 + Ranger 2","V"]]},
+  {yr:2026, val:0.1, n:"Njord Survey — ecoSUB", p:"Leamington Spa, UK (ops HQ Gothenburg)", ll:[52.292842,-1.539631], cf:"street", note:"Njord Survey ecoSUB micro-AUVs. Sonardyne SPRINT-Nav U + EIVA NaviSuite (since 2016). [UK office is admin; ops HQ Gothenburg, SE.]", fl:[["NAV","Sonardyne SPRINT-Nav U","V"],["EIVA","EIVA NaviSuite (single-supplier since 2016)","V"]]},
+  {yr:2026, val:0.25, n:"National Oceanography Centre", p:"Southampton, UK", ll:[50.892665,-1.394578], cf:"street", note:"NOC Autosub2KUI under-ice AUV. Sonardyne SPRINT-Nav 700 + polar-ship Ranger 2 USBL.", fl:[["NAV","Sonardyne SPRINT-Nav 700 + Ranger 2","V"]]},
+  {yr:2021, val:2.0, n:"US Navy — NUWC (ISDS)", p:"Newport, Rhode Island, USA", ll:[41.53307,-71.30875], cf:"street", note:"US Navy NUWC (NAVSEA PMS480). Sonardyne/Wavefront Sentinel Integrated Swimmer Defence System in service ~2008; more delivered 2020.", fl:[["SON","Wavefront Sentinel IDS","V"]]},
+  {yr:2026, val:2.0, n:"MARSS (now EOS) — NiDAR", p:"Monaco", ll:[43.7373,7.4279], cf:"street", note:"MARSS NiDAR. Wavefront Sentinel IDS for an undisclosed SE-Asia navy (~$20M NiDAR program, 2024-29).", fl:[["SON","Wavefront Sentinel IDS (in NiDAR)","V"]]},
+  {yr:2026, val:0.06, n:"Subsea7", p:"Sutton, London, UK", ll:[51.357637,-0.191451], cf:"street", note:"Subsea7 fleet-wide EIVA NaviSuite standardisation (since 2013).", fl:[["EIVA","EIVA NaviSuite (fleet-wide standard)","V"]]},
+  {yr:2026, val:0.25, n:"GEOxyz", p:"Zwevegem, Belgium", ll:[50.825574,3.35057], cf:"rooftop", note:"GEOxyz offshore-wind UXO surveys. EIVA ScanFish Katria (triple-tow) + NaviSuite.", fl:[["EIVA","EIVA ScanFish Katria + NaviSuite","V"]]},
+  {yr:2026, val:0.13, n:"HydroSurv — REAV USV fleet", p:"Exeter, UK", ll:[50.7038,-3.5302], cf:"street", note:"HydroSurv REAV USV fleet. EIVA NaviSuite Kuda autopilot standard-fit + Voyis (REAV60 AROWIND).", fl:[["EIVA","EIVA NaviSuite Kuda autopilot","V"],["VOY","Voyis optical (REAV60)","V"]]},
+  {yr:2026, val:0.1, n:"Ashtead Technology", p:"Westhill, Aberdeen, UK", ll:[57.1479,-2.2762], cf:"street", note:"Ashtead Technology rental pool. Sole Voyis high-accuracy optical-3D rental partner + EIVA ScanFish (dual-brand distribution anchor).", fl:[["VOY","Voyis optical-3D (sole rental partner)","V"],["EIVA","EIVA ScanFish rental","V"]]},
+  {yr:2026, val:0.2, n:"NOAA — REMUS 600", p:"Silver Spring, Maryland, USA", ll:[38.992491,-77.029826], cf:"rooftop", note:"NOAA REMUS 600. Voyis Recon LS optical fit (confirmed Sep-2022).", fl:[["VOY","Voyis Recon LS","V"]]},
+  {yr:2026, val:2.0, n:"Northern Endurance Partnership — CCS", p:"Teesside, UK (onshore origin)", ll:[54.6212,-1.11846], cf:"street", note:"NEP — UK's first offshore CCS (Endurance, North Sea). Sonardyne Origin 600 ADCP landers + Wavefront passive-sonar array. [Pin = onshore Teesside origin.]", fl:[["NAV","Sonardyne Origin 600 ADCP landers","V"],["SON","Wavefront passive-sonar array","V"]]},
+  {yr:2026, val:0.4, n:"Royal Navy — Astute-class submarines", p:"HMNB Clyde (Faslane), Scotland", ll:[56.06611,-4.8175], cf:"base", note:"Royal Navy Astute-class. Chelsea (Covelya) Sonar 2115 oceanographic system fleet-wide; feeds the Sonar 2076 suite. [Build: BAE Barrow.]", fl:[["CHE","Chelsea Sonar 2115 oceanographic system","V"]]},
+  {yr:2026, val:0.06, n:"Saudi Aramco", p:"Dhahran, Saudi Arabia", ll:[26.31139,50.13056], cf:"city", note:"Saudi Aramco — ballast-water compliance. Chelsea FastBallast benchmark instrument.", fl:[["CHE","Chelsea FastBallast benchmark device","V"]]}
+];
+
+const TIER = {V:{w:2.6,o:0.9,d:"9,7",t:"VERIFIED"}, I:{w:1.8,o:0.62,d:"4,8",t:"INFERRED"}, S:{w:1.6,o:0.48,d:"1,8",t:"SINGLE-SRC"}};
+let custGroups=null, custOn=false, custSel="all";
+function valWeight(v){ v=(v==null?0.2:v); return Math.max(1.2, Math.min(7, 0.83 + 1.94*Math.sqrt(v))); }   // F6: thickness from $ content value
+function buildCustomers(){
+  if(custGroups) return;
+  custGroups = CUSTOMERS.map((c,idx)=>{
+    const g=L.layerGroup();
+    const vw=valWeight(c.val);
+    c.fl.forEach(f=>{ const s=SRC[f[0]], ti=TIER[f[2]];
+      L.polyline([s.ll,c.ll],{color:s.col,weight:vw,opacity:ti.o,dashArray:ti.d,lineCap:"round",interactive:false,className:"flow flow-"+f[2]}).addTo(g);
+      if(c.val>=0.5){ L.polyline([s.ll,c.ll],{color:"#ffffff",weight:Math.max(1.4,vw*0.5),opacity:0.85,dashArray:"2 1600",lineCap:"round",interactive:false,className:"pulse"}).addTo(g); }
+    });
+    const mk=L.circleMarker(c.ll,{radius:6,color:"#0f1b2d",weight:2,fillColor:"#ffffff",fillOpacity:1,pane:"markerPane"});
+    mk.bindTooltip(c.n+" — "+c.p,{direction:"top",offset:[0,-6]});
+    mk.on("click",()=>{ clearBubbles(); const ll=mk.getLatLng(); openBubble(ll,custCard(c),[0,-14],"main",282); suppressClear=true; setTimeout(()=>{suppressClear=false;},0); const z=map.getZoom(); map.panTo(map.unproject(map.project(ll,z).subtract([0,40]),z),{animate:true,duration:0.35}); });
+    mk.addTo(g);
+    return {c,g,idx};
+  });
+}
+function custCard(c){
+  const rows = c.fl.map(f=>{ const s=SRC[f[0]], ti=TIER[f[2]];
+    return `<li><span class="fdotc" style="background:${s.col}"></span><b>${f[1]}</b><br><span class="fsrc">from ${s.label} &middot; <span class="ftag ftag-${f[2]}">${ti.t}</span></span></li>`; }).join("");
+  return `<div class="card pop" style="width:282px"><div class="accent" style="background:#0f1b2d"></div>`+
+    `<div class="cardhead"><span class="dot" style="background:#0f1b2d"></span>CUSTOMER &middot; ${c.cf}</div>`+
+    `<div class="popbody"><div class="popname">${c.n}</div><div class="poprole">${c.p}</div>`+
+    `<ul class="flowlist">${rows}</ul>`+
+    `<div class="popsrc">${c.note}</div></div></div>`;
+}
+function applyCustFilter(){
+  if(!custGroups) return;
+  custGroups.forEach(o=>{
+    const show = custOn && (custSel==="all" || custSel===o.idx) && (timelineYear===null || (CUSTOMERS[o.idx].yr!=null && CUSTOMERS[o.idx].yr<=timelineYear));
+    if(show){ if(!map.hasLayer(o.g)) o.g.addTo(map); } else { if(map.hasLayer(o.g)) map.removeLayer(o.g); }
+  });
+}
+function focusCustomer(o){
+  const pts=[o.c.ll].concat(o.c.fl.map(f=>SRC[f[0]].ll));
+  try{ map.fitBounds(L.latLngBounds(pts).pad(0.4), {animate:true, maxZoom:7}); }catch(e){}
+}
+// toggle button
+// ---- customer panel: visible by default, header on/off toggle ----
+const custPanel=document.createElement("div"); custPanel.className="custpanel";
+let ph='<div class="cphdr"><span class="ltitle">Customers</span><label class="tgl" title="Show / hide supply lines"><input type="checkbox" id="custtgl" checked><span class="tglslider"></span></label></div>';
+ph+='<div class="cpbody">';
+ph+='<input class="cpsearch" type="text" placeholder="Search customers…">';
+ph+='<div class="cplist">';
+ph+=`<button class="cprow active" data-i="all">All customers <b>(${CUSTOMERS.length})</b></button>`;
+CUSTOMERS.forEach((c,i)=>{ ph+=`<button class="cprow" data-i="${i}">${c.n}</button>`; });
+ph+='</div>';
+ph+='<div class="cpkey">'+
+  '<div class="kr"><span class="kln" style="border-top-color:#16B5BA"></span>Kraken battery / SAS / KATFISH</div>'+
+  '<div class="kr"><span class="kln" style="border-top-color:#2E6FE0"></span>Sonardyne nav / comms</div>'+
+  '<div class="kr"><span class="kln" style="border-top-color:#E0524B"></span>Wavefront / Forcys sonar</div>'+
+  '<div class="kr"><span class="kln" style="border-top-color:#EF9F27"></span>EIVA software / ROTV</div>'+
+  '<div class="kr"><span class="kln" style="border-top-color:#46C766"></span>Voyis optical</div>'+
+  '<div class="kr"><span class="kln" style="border-top-color:#A77BFF"></span>Chelsea sensing</div>'+
+  '<div class="kmut">Bold = verified · dashed = inferred · dotted = single-source. Thickness &#8733; est. content value / platform; bright pulses mark the higher-value flows. Lines run from production site to customer.</div>'+
+  '</div>';
+ph+='</div>';
+custPanel.innerHTML=ph;
+document.getElementById("map").appendChild(custPanel);
+L.DomEvent.disableClickPropagation(custPanel);
+L.DomEvent.disableScrollPropagation(custPanel);
+const cpSearch=custPanel.querySelector(".cpsearch");
+cpSearch.addEventListener("input",()=>{
+  const q=cpSearch.value.toLowerCase();
+  custPanel.querySelectorAll(".cprow").forEach(b=>{
+    if(b.getAttribute("data-i")==="all"){ b.style.display=""; return; }
+    b.style.display = CUSTOMERS[+b.getAttribute("data-i")].n.toLowerCase().includes(q) ? "" : "none";
+  });
+});
+custPanel.querySelectorAll(".cprow").forEach(b=>{
+  b.addEventListener("click",()=>{
+    custPanel.querySelectorAll(".cprow").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    const v=b.getAttribute("data-i");
+    custSel=(v==="all")?"all":(+v);
+    applyCustFilter();
+    if(custSel!=="all") focusCustomer(custGroups[custSel]);
+  });
+});
+const custTgl=custPanel.querySelector("#custtgl");
+const cpBody=custPanel.querySelector(".cpbody");
+custTgl.addEventListener("change",()=>{
+  custOn=custTgl.checked;
+  buildCustomers(); applyCustFilter();
+  cpBody.style.display = custOn ? "flex" : "none";
+});
+// ON by default
+custOn=true; buildCustomers(); applyCustFilter();
+
+// ---- drag any UI card; reset button ----
+function makeDraggable(el){
+  if(!el) return;
+  el.addEventListener("mousedown", e=>{
+    if(e.button!==0) return;
+    if(e.target.closest("button,input,a,label,.lrow,.cprow,.cpsearch,.cplist,.leghide,.legreopen,.tgl")) return;
+    const r=el.getBoundingClientRect();
+    el.style.left=r.left+"px"; el.style.top=r.top+"px"; el.style.right="auto"; el.style.bottom="auto"; el.style.transform="none";
+    el.classList.add("dragging");
+    const sx=e.clientX, sy=e.clientY, ox=r.left, oy=r.top;
+    function mv(ev){ el.style.left=(ox+ev.clientX-sx)+"px"; el.style.top=(oy+ev.clientY-sy)+"px"; }
+    function up(){ el.classList.remove("dragging"); document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); }
+    document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+    e.preventDefault(); L.DomEvent.stopPropagation(e);
+  });
+}
+[document.querySelector(".titlecard"), lwrap, custPanel].forEach(makeDraggable);
+function positionCustPanel(){
+  const tc=document.querySelector(".titlecard"); if(!tc) return;
+  const b=tc.getBoundingClientRect().bottom;
+  custPanel.style.top=(b+12)+"px";
+  custPanel.style.maxHeight=Math.max(140, window.innerHeight - b - 100)+"px";   // leave room for the bottom-left zoom control
+}
+positionCustPanel();
+window.addEventListener("load", positionCustPanel);
+function resetLayout(){
+  [".titlecard",".legendwrap",".custpanel"].forEach(sel=>{ const el=document.querySelector(sel); if(el){ el.style.left=el.style.top=el.style.right=el.style.bottom=el.style.transform=""; } });
+  positionCustPanel();
+}
+const resetBtn=document.createElement("button"); resetBtn.className="resetbtn"; resetBtn.title="Reset all panels to their default positions";
+resetBtn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Reset layout';
+document.getElementById("map").appendChild(resetBtn);
+L.DomEvent.disableClickPropagation(resetBtn);
+resetBtn.addEventListener("click", resetLayout);
+
+// ---- F4: Growth-story timeline scrubber (years sourced from PR Timeline + acquisition/opening dates) ----
+const TLYEARS=[2012,2016,2017,2018,2020,2021,2022,2023,2025,2026];
+const TLCAP={
+ 2012:"2012 — Kraken founded in Mount Pearl, NL (Marport SAS spin-out)",
+ 2016:"2016 — German robotics subsidiary: Kraken Robotik, Bremen",
+ 2017:"2017 — Battery foothold: Kraken Power (ex-ENITECH), Rostock · AquaPix-on-HUGIN",
+ 2018:"2018 — Ocean Infinity: first major SeaPower battery orders",
+ 2020:"2020 — MCM navies: Royal Danish + Polish Navy minehunting",
+ 2021:"2021 — Roll-up begins: PanGeo (Aberdeen) + 13 Robotics (Brazil) · Teledyne Gavia SAS",
+ 2022:"2022 — Royal Navy KATFISH high-speed SAS (WISEX)",
+ 2023:"2023 — Primes + allies: HII REMUS 620 SAS + Royal Australian Navy (HMAS Leeuwin)",
+ 2025:"2025 — US subsea-LiDAR: 3D at Depth (Longmont, Norwich) · Anduril ramp",
+ 2026:"2026 — Covelya closes: Sonardyne · EIVA · Voyis · Chelsea · Wavefront · Forcys + the whole customer web · Dartmouth battery online"
+};
+const HINT="Press &#9654; to watch the 2012&rarr;2026 roll-up";
+const timebar=document.createElement("div"); timebar.className="timebar";
+timebar.innerHTML=
+ '<button class="tbplay" id="tbplay" title="Play the 2012-2026 growth story">&#9654;</button>'+
+ '<div class="tbmid"><div class="tbyear"><span id="tbyearnum">now</span>'+
+ '<span class="tbhint" id="tbcap">'+HINT+'</span></div>'+
+ '<input type="range" id="tbrange" min="2012" max="2026" step="1" value="2026"></div>'+
+ '<button class="tbx" id="tbx" title="Exit timeline (show full present-day map)">&#10005;</button>';
+document.getElementById("map").appendChild(timebar);
+L.DomEvent.disableClickPropagation(timebar); L.DomEvent.disableScrollPropagation(timebar);
+const tbPlay=document.getElementById("tbplay"), tbRange=document.getElementById("tbrange"),
+      tbYear=document.getElementById("tbyearnum"), tbCap=document.getElementById("tbcap");
+let tlTimer=null, tlIdx=-1;
+function tlCaptionFor(y){ let c=HINT; for(const yr of TLYEARS){ if(yr<=y && TLCAP[yr]) c=TLCAP[yr]; } return c; }
+function applyYear(y){
+  timelineYear=y;
+  applyFilter(); applyCustFilter();
+  if(typeof usQ!=="undefined" && usQ && map.hasLayer(usQ)) map.removeLayer(usQ);
+  tbYear.textContent=(y>=2026?"2026":String(y));
+  tbCap.innerHTML=tlCaptionFor(y);
+  tbRange.value=y;
+}
+function tlStop(){ if(tlTimer){clearInterval(tlTimer); tlTimer=null;} tbPlay.innerHTML="&#9654;"; }
+function tlPlay(){
+  tlStop();
+  if(timelineYear===null || tlIdx>=TLYEARS.length-1) tlIdx=0; else tlIdx++;
+  applyYear(TLYEARS[tlIdx]);
+  tbPlay.innerHTML="&#10073;&#10073;";   // pause glyph
+  tlTimer=setInterval(()=>{
+    if(tlIdx>=TLYEARS.length-1){ tlStop(); return; }
+    tlIdx++; applyYear(TLYEARS[tlIdx]);
+  }, 1500);
+}
+function tlExit(){
+  tlStop(); timelineYear=null; tlIdx=-1;
+  applyFilter(); applyCustFilter();
+  if(typeof usQ!=="undefined" && usQ && !map.hasLayer(usQ)) usQ.addTo(map);
+  tbYear.textContent="now"; tbCap.innerHTML=HINT; tbRange.value=2026;
+}
+tbPlay.addEventListener("click", ()=>{ if(tlTimer) tlStop(); else tlPlay(); });
+document.getElementById("tbx").addEventListener("click", tlExit);
+tbRange.addEventListener("input", e=>{ tlStop(); const y=parseInt(e.target.value,10); tlIdx=TLYEARS.reduce((a,yr,k)=>yr<=y?k:a,-1); applyYear(y); });
+tlExit();   // start in normal (present-day) mode
+
+
+// ---- top PR ticker (sourced from the PR Timeline tab + the 18-Jun-2026 approval) ----
+const PRS=[
+ {d:"18 Jun 2026", t:"Regulatory approval received for the ~C$615M Covelya acquisition — a key pre-close clearance"},
+ {d:"28 May 2026", t:"Q1 2026 results; Covelya acquisition guided to close near the end of Q2 2026"},
+ {d:"6 May 2026",  t:"Signs MOU with Türkiye's SEFINE SISAM for naval mine-countermeasures"},
+ {d:"16 Apr 2026", t:"FY2025 results, plus $28M in SeaPower battery & Kraken SAS orders"},
+ {d:"7 Apr 2026",  t:"Demonstrates KATFISH autonomous launch & recovery from a SEFINE USV (Istanbul)"},
+ {d:"30 Mar 2026", t:"Appoints Don Robertson to the board and John Salama as CIO"},
+ {d:"17 Mar 2026", t:"Announces $24M in defence orders"},
+ {d:"12 Mar 2026", t:"Closes C$402.5M public offering of subscription receipts (over-allotment exercised)"},
+ {d:"3 Mar 2026",  t:"Signs ~C$615M strategic acquisition of the Covelya Group"},
+ {d:"13 Jan 2026", t:"Announces $35M in SeaPower battery sales (3 customers, new 2026 platforms)"},
+ {d:"10 Dec 2025", t:"KATFISH USV launch & recovery demonstrated on Royal Navy ARCIMS (with TKMS Atlas UK)"},
+ {d:"2 Dec 2025",  t:"Announces $12M in SAS and subsea-battery orders"}
+];
+const tItems = PRS.map(x=>`<span class="ti"><span class="tdate">${x.d}</span>${x.t}<span class="tsep">◆</span></span>`).join("");
+const ticker=document.createElement("div"); ticker.className="ticker";
+ticker.innerHTML='<div class="tvp"><div class="ttrack">'+tItems+tItems+'</div></div>';
+document.getElementById("map").appendChild(ticker);
+L.DomEvent.disableClickPropagation(ticker);
+L.DomEvent.disableScrollPropagation(ticker);
+</script>
+</body>
+</html>
